@@ -23,6 +23,7 @@ const LANGUAGE_LABELS: Record<string, string> = {
   ja: 'Japanese',
   ko: 'Korean',
   zh: 'Chinese',
+  hu: 'Hungarian',
 };
 
 const DEFAULT_COLORS = {
