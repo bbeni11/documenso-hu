@@ -2,9 +2,7 @@ import { getOptionalSession } from '@documenso/auth/server/lib/utils/get-session
 import { useAnalytics } from '@documenso/lib/client-only/hooks/use-analytics';
 import { SessionProvider } from '@documenso/lib/client-only/providers/session';
 import { getBasePath } from '@documenso/lib/constants/app';
-import { APP_I18N_OPTIONS, type SupportedLanguageCodes } from '@documenso/lib/constants/i18n';
 import { createPublicEnv } from '@documenso/lib/utils/env';
-import { extractLocaleData } from '@documenso/lib/utils/i18n';
 import { TrpcProvider } from '@documenso/trpc/react';
 import { getOrganisationSession } from '@documenso/trpc/server/organisation-router/get-organisation-session';
 import { Toaster } from '@documenso/ui/primitives/toaster';
@@ -33,6 +31,7 @@ import { themeSessionResolver } from './storage/theme-session.server';
 import { userPreferencesCookie } from './storage/user-preferences-cookie.server';
 import { appMetaTags } from './utils/meta';
 import { nonce, nonceContext } from './utils/nonce';
+import { getRequestLanguage } from './utils/request-language.server';
 import { parseUserPreferences } from './utils/user-preferences';
 
 export const middleware = [nonceMiddleware];
@@ -57,11 +56,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
   const cookieHeader = request.headers.get('cookie') ?? '';
 
-  let lang: SupportedLanguageCodes = await langCookie.parse(cookieHeader);
-
-  if (!APP_I18N_OPTIONS.supportedLangs.includes(lang)) {
-    lang = extractLocaleData({ headers: request.headers }).lang;
-  }
+  const { lang, preferredLang } = await getRequestLanguage(request);
 
   const disableAnimations = cookieHeader.includes('__disable_animations=true');
 
@@ -95,7 +90,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     },
     {
       headers: {
-        'Set-Cookie': await langCookie.serialize(lang),
+        'Set-Cookie': await langCookie.serialize(preferredLang),
       },
     },
   );
