@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 
 import { toNativeCssVarsString } from '~/utils/css-vars';
 
+const DARK_MODE_DISABLED_CLASS = 'dark-mode-disabled';
+
 export type RecipientBrandingPayload = {
   allowCustomBranding: boolean;
   colors?: TCssVarsSchema | null;
@@ -58,6 +60,30 @@ export const RecipientBranding = ({ branding, cspNonce }: RecipientBrandingProps
   const innerBody = `${hasVars ? `${varsString}\n` : ''}${hasUserCss ? userCss : ''}`.trim();
   const css = `.documenso-branded { ${innerBody} }`;
 
+  // Fork change: branding colours replace the theme colours in light AND dark
+  // mode, but a visitor whose system is in dark mode still gets `.dark` on
+  // <html>, so `dark:` utilities (e.g. `dark:invert` on signature previews)
+  // fire on a light page. Disable dark mode while branding colours are active,
+  // the same way embedded signing does.
+  const shouldDisableDarkMode = !!branding?.allowCustomBranding && hasVars;
+
+  useEffect(() => {
+    if (!shouldDisableDarkMode) {
+      return;
+    }
+
+    const root = document.documentElement;
+    const alreadyDisabled = root.classList.contains(DARK_MODE_DISABLED_CLASS);
+
+    root.classList.add(DARK_MODE_DISABLED_CLASS);
+
+    return () => {
+      if (!alreadyDisabled) {
+        root.classList.remove(DARK_MODE_DISABLED_CLASS);
+      }
+    };
+  }, [shouldDisableDarkMode]);
+
   useEffect(() => {
     if (!branding?.allowCustomBranding) {
       return;
@@ -86,5 +112,19 @@ export const RecipientBranding = ({ branding, cspNonce }: RecipientBrandingProps
     return null;
   }
 
-  return <style nonce={cspNonce}>{css}</style>;
+  return (
+    <>
+      <style nonce={cspNonce}>{css}</style>
+      {shouldDisableDarkMode && (
+        // Runs during HTML parsing so the first paint is already correct; the
+        // effect above keeps it in place for client-side navigations.
+        <script
+          nonce={cspNonce}
+          dangerouslySetInnerHTML={{
+            __html: `document.documentElement.classList.add('${DARK_MODE_DISABLED_CLASS}')`,
+          }}
+        />
+      )}
+    </>
+  );
 };
